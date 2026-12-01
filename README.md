@@ -8,3 +8,5 @@
 - `sw.js`, `manifest.webmanifest`, `icons/` – инсталиране на телефона и офлайн
 
 Качва се в Netlify директно от този repo (без build стъпка, publish = `.`).
+
+Всяка промяна в `main` се качва автоматично на https://familymeals-app.netlify.app
