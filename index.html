@@ -117,6 +117,7 @@ ol.steps li{display:flex;gap:16px;font-size:16px;line-height:1.6}
 .fl{display:flex;flex-direction:column;gap:4px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .ingrow{display:grid;grid-template-columns:minmax(0,1fr) 100px 40px;gap:12px;align-items:end}
+.tipbox{border-left:1px solid var(--gold);padding-left:18px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translateX(-50%);background:var(--gold);color:var(--gold-ink);padding:12px 18px;border-radius:2px;font-size:14px;font-weight:500;z-index:20;animation:fade .15s;max-width:90vw;text-align:center}
 :focus-visible{outline:1px solid var(--gold);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -139,6 +140,7 @@ ol.steps li{display:flex;gap:16px;font-size:16px;line-height:1.6}
 <div class="app" id="app"></div>
 <div id="sheet-root"></div>
 <script src="data.js"></script>
+<script src="recipes-breakfast.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

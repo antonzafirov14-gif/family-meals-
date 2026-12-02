@@ -37,7 +37,8 @@
       next_breakfast: 'Тази сутрин:', next_lunch: 'За обяд:', next_snack: 'Следобед:', next_dinner: 'Тази вечер:',
       startCooking: 'Започни да готвиш', suggestOther: 'Предложи друго', allHome: 'Всички вкъщи', missingN: 'Липсват', missingOne: 'липсва',
       missingWord: 'липсва', timeLbl: 'Време', servesLbl: 'Порции', prodLbl: 'Продукти', youHave: 'Вкъщи имаш', change: 'Промени',
-      buy: 'За купуване', andMore: 'и още', mineLabel: 'Твоя рецепта', and: 'и', themeGreen: 'Тъмнозелена'
+      buy: 'За купуване', andMore: 'и още', mineLabel: 'Твоя рецепта', and: 'и', themeGreen: 'Тъмнозелена',
+      forN: 'за % души', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
     },
     en: {
       morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening',
@@ -70,11 +71,15 @@
       next_breakfast: 'This morning:', next_lunch: 'For lunch:', next_snack: 'This afternoon:', next_dinner: 'Tonight:',
       startCooking: 'Start cooking', suggestOther: 'Suggest another', allHome: 'All at home', missingN: 'Missing', missingOne: 'missing',
       missingWord: 'missing', timeLbl: 'Time', servesLbl: 'Servings', prodLbl: 'Ingredients', youHave: 'At home you have', change: 'Change',
-      buy: 'To buy', andMore: 'and', mineLabel: 'Your recipe', and: 'and', themeGreen: 'Dark green'
+      buy: 'To buy', andMore: 'and', mineLabel: 'Your recipe', and: 'and', themeGreen: 'Dark green',
+      forN: 'for % people', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
     }
   };
   var UNITS_EN = [['скилидки', 'cloves'], ['скилидка', 'clove'], ['консерви', 'cans'], ['филии', 'slices'], ['с.л.', 'tbsp'], ['ч.л.', 'tsp'],
-    ['мл', 'ml'], ['кг', 'kg'], ['г', 'g'], ['л', 'l'], ['на вкус', 'to taste'], ['щипка', 'pinch'], ['за поливане', 'to drizzle']];
+    ['за пържене', 'for frying'], ['за поднасяне', 'to serve'], ['за тигана', 'for the pan'], ['за формите', 'for the tin'],
+    ['пакетче', 'sachet'], ['стръка', 'sprigs'], ['глава', 'head'], ['консерви', 'cans'], ['консерва', 'can'], ['отцеден', 'drained'], ['зрели', 'ripe'],
+    ['замразени', 'frozen'], ['кръгъл', 'short-grain'], ['пресни', 'fresh'], ['големи', 'large'], ['големи филии', 'large slices'], ['бр.', 'pcs'],
+    ['мл', 'ml'], ['кг', 'kg'], ['г', 'g'], ['л', 'l'], ['на вкус', 'to taste'], ['щипка', 'pinch'], ['за поливане', 'to drizzle'], ['по ', 'each ']];
 
   // ---------- state ----------
   function defaults() {
@@ -92,6 +97,8 @@
   function ingName(k) { return ING[k] ? ING[k][S.lang] : k.replace(/^txt:/, ''); }
   function qty(q) { if (S.lang !== 'en') return q; var out = q; UNITS_EN.forEach(function (u) { out = out.split(u[0]).join(u[1]); }); return out; }
   function todayKey() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function L(o) { return o ? (o[S.lang] || o.bg) : null; }
+  function steps(r) { return L(r.steps) || []; }
   function all() { return RECIPES.concat(S.custom || []); }
   function byId(id) { var a = all(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function uid() { return Math.random().toString(36).slice(2, 9); }
@@ -102,9 +109,10 @@
     for (var k in ING) { if (ING[k].bg.toLowerCase() === n || ING[k].en.toLowerCase() === n) return k; }
     return null;
   }
+  function optional(i) { return /за поднасяне/.test(i[1] || ''); }
   function pantryHas(k) { return S.pantry.indexOf(k) !== -1; }
   function match(r) {
-    var need = r.ings.map(function (i) { return i[0]; }).filter(function (k) { return !(ING[k] && ING[k].staple); });
+    var need = r.ings.filter(function (i) { return !optional(i); }).map(function (i) { return i[0]; }).filter(function (k) { return !(ING[k] && ING[k].staple); });
     var have = need.filter(pantryHas);
     var missing = need.filter(function (k) { return !pantryHas(k); });
     return { need: need.length, have: have.length, missing: missing, score: need.length ? have.length / need.length : 0, can: missing.length === 0 };
@@ -316,12 +324,14 @@
     return '<div class="sheet-wrap" data-act="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(r.name[S.lang]) + '">' +
       '<div class="content"><div class="row between"><button class="back" data-act="closeSheet">' + I.back + t('close') + '</button></div>' +
       '<div style="display:flex;flex-direction:column;gap:4px"><span class="rcat" style="font-size:19px">' + (r.custom ? t('mineLabel') : t(r.cat)) + '</span><h2 class="title-xl" style="font-size:38px">' + esc(r.name[S.lang]) + '</h2></div>' +
-      stats([[t('timeLbl'), r.time + ' ' + t('min')], [t('servesLbl'), r.serves], [t('prodLbl'), haveText(m)]]) +
-      '<section><h3 class="h2">' + t('ingredients') + '</h3><div class="rows">' + r.ings.map(function (i) {
+      (r.desc ? '<p class="lead" style="margin:-8px 0 0;color:var(--muted)">' + esc(L(r.desc)) + '</p>' : '') +
+      stats([[t('timeLbl'), r.time + ' ' + t('min')], [t('diffLbl'), t('diff' + (r.diff || 1))], [t('prodLbl'), haveText(m)]]) +
+      '<section><h3 class="h2">' + t('ingredients') + ' <span class="small muted" style="font-family:Onest,sans-serif">' + t('forN').replace('%', r.serves) + '</span></h3><div class="rows">' + r.ings.map(function (i) {
         var k = i[0], st = ING[k] && ING[k].staple, has = pantryHas(k);
-        return '<div class="ing"><span>' + esc(ingName(k)) + (!st && !has ? ' <em class="gold">' + t('missingWord') + '</em>' : '') + '</span><span class="muted">' + esc(qty(i[1])) + '</span></div>';
+        return '<div class="ing"><span>' + esc(ingName(k)) + (!st && !has && !optional(i) ? ' <em class="gold">' + t('missingWord') + '</em>' : '') + '</span><span class="muted">' + esc(qty(i[1])) + '</span></div>';
       }).join('') + '</div></section>' +
-      (r.steps[S.lang].length ? '<section><h3 class="h2" style="margin-bottom:12px">' + t('steps') + '</h3><ol class="steps">' + r.steps[S.lang].map(function (s, n) { return '<li><span class="num">' + (n + 1) + '</span><span>' + esc(s) + '</span></li>'; }).join('') + '</ol></section>' : '') +
+      (steps(r).length ? '<section><h3 class="h2" style="margin-bottom:12px">' + t('steps') + '</h3><ol class="steps">' + steps(r).map(function (s, n) { return '<li><span class="num">' + (n + 1) + '</span><span>' + esc(s) + '</span></li>'; }).join('') + '</ol></section>' : '') +
+      (r.tip ? '<section class="tipbox"><h3 class="h2">' + t('tipLbl') + '</h3><p class="lead" style="margin:0">' + esc(L(r.tip)) + '</p></section>' : '') +
       '<div class="actions" style="flex-wrap:wrap"><button class="btn btn-gold" data-act="toMenu" data-id="' + r.id + '">' + t('putMenu') + '</button>' +
       (m.missing.length ? '<button class="link" data-act="addMissing" data-id="' + r.id + '">' + t('addMissing') + '</button>' : '') + '</div>' +
       (r.custom ? '<div class="actions"><button class="link" data-act="editRecipe" data-id="' + r.id + '">' + t('edit') + '</button>' +
