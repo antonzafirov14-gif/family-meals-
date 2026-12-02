@@ -1,5 +1,5 @@
 // Offline support: app files are cached; a new version replaces the cache.
-var CACHE = 'fm-v3';
+var CACHE = 'fm-v4';
 var FILES = ['./', 'index.html', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
