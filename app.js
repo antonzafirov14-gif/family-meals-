@@ -44,7 +44,7 @@
       planned: 'Менюто е готово', shopMade: 'Добавени % продукта в покупки', shopNothing: 'Имаш всичко нужно за седмицата', planLbl: 'Планирам',
       usedUp: '% продукта излязоха от килера', usedUp1: '1 продукт излезе от килера', shopMade1: 'Добавен 1 продукт в покупки', almost: 'Липсва ти съвсем малко', noFullMatch: 'Няма ястие само от това, което имаш.',
       nothingCook2: 'Добави продукти в килера, за да ти предложим ястие.',
-      forN: 'за % души', fresh: 'Прави се прясно, точно преди ядене', keepsN: 'Издържа % дни в хладилника', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
+      forN: 'за % души', perServing: 'На порция', perPiece: 'На %', approx: 'приблизително', kcalLbl: 'Калории', carbsShort: 'Въглех.', kcal: 'ккал', protein: 'Протеин', carbs: 'Въглехидрати', fat: 'Мазнини', fresh: 'Прави се прясно, точно преди ядене', keepsN: 'Издържа % дни в хладилника', keeps1: 'Издържа до следващия ден в хладилника', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
     },
     en: {
       morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening',
@@ -84,7 +84,7 @@
       planned: 'The menu is ready', shopMade: 'Added % items to shopping', shopNothing: 'You have everything for the week', planLbl: 'I plan',
       usedUp: '% items left the pantry', usedUp1: '1 item left the pantry', shopMade1: 'Added 1 item to shopping', almost: 'You’re only missing a little', noFullMatch: 'Nothing can be made from only what you have.',
       nothingCook2: 'Add items to your pantry so we can suggest a meal.',
-      forN: 'for % people', fresh: 'Make it fresh, right before eating', keepsN: 'Keeps % days in the fridge', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
+      forN: 'for % people', perServing: 'Per serving', perPiece: 'Per %', approx: 'approximate', kcalLbl: 'Calories', carbsShort: 'Carbs', kcal: 'kcal', protein: 'Protein', carbs: 'Carbs', fat: 'Fat', fresh: 'Make it fresh, right before eating', keepsN: 'Keeps % days in the fridge', keeps1: 'Keeps until the next day in the fridge', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
     }
   };
   var UNITS_EN = [['скилидки', 'cloves'], ['скилидка', 'clove'], ['консерви', 'cans'], ['филии', 'slices'], ['с.л.', 'tbsp'], ['ч.л.', 'tsp'],
@@ -128,6 +128,47 @@
     var have = need.filter(pantryHas);
     var missing = need.filter(function (k) { return !pantryHas(k); });
     return { need: need.length, have: have.length, missing: missing, score: need.length ? have.length / need.length : 0, can: missing.length === 0 };
+  }
+
+  // ---------- approximate macros per serving ----------
+  var NUTR = window.FM_NUTR || {};
+  var FR = { '½': 0.5, '¼': 0.25, '¾': 0.75 };
+  function grams(key, q) {
+    var nu = NUTR[key]; q = q || '';
+    if (!nu || !/[0-9½¼¾]/.test(q)) return 0;
+    var fry = /за пържене/.test(q) ? 0.15 : 1;
+    var par = /\(([^)]*)\)/.exec(q), inner = par ? par[1] : '';
+    var m = /(\d+)\s*×\s*(\d+)\s*г/.exec(inner);
+    if (m) return m[1] * m[2] * fry;
+    var lead = /^\s*([0-9]+(?:[.,][0-9]+)?|[½¼¾])\s*(.*)$/.exec(q);
+    if (!lead) return 0;
+    var n = FR[lead[1]] !== undefined ? FR[lead[1]] : parseFloat(lead[1].replace(',', '.'));
+    m = /по\s*(\d+)\s*г/.exec(inner);
+    if (m) return n * m[1] * fry;
+    m = /(\d+(?:[.,]\d+)?)\s*(кг|г)(?![а-я])/.exec(inner);
+    if (m && !/^(г|кг|мл|л)\b/.test(lead[2])) return parseFloat(m[1].replace(',', '.')) * (m[2] === 'кг' ? 1000 : 1) * fry;
+    var words = lead[2].replace(/\(.*$/, '').trim().split(/\s+/).filter(function (w) { return ['големи', 'малки', 'средни', 'голям', 'малък'].indexOf(w) === -1; });
+    var u = (words[0] || '').replace(/[,;]$/, ''), d = nu.dens || 1, per;
+    if (u === 'г') per = 1; else if (u === 'кг') per = 1000; else if (u === 'мл') per = d; else if (u === 'л') per = 1000 * d;
+    else if (u === 'с.л.') per = nu.tb || 15; else if (u === 'ч.л.') per = nu.tsp || (nu.tb ? nu.tb / 3 : 5); else if (u === 'щипка') per = 0.5;
+    else if (/^скилидк/.test(u)) per = 5; else if (/^фили/.test(u)) per = nu.slice || 30; else if (/^глав/.test(u)) per = nu.head || nu.pc || 100;
+    else if (/^стръ/.test(u)) per = nu.sprig || 3; else if (/^връзк/.test(u)) per = nu.bunch || 30; else if (/^консерв/.test(u)) per = nu.can || 200;
+    else if (/^пакетч/.test(u)) per = nu.pack || 10; else if (/^пакет/.test(u)) per = nu.pack || 400; else if (/^лист/.test(u)) per = nu.leaf || 15;
+    else per = nu.pc || 100;
+    return n * per * fry;
+  }
+  var macroCache = {};
+  function macros(r) {
+    var ck = r.id + ':' + JSON.stringify(r.ings);
+    if (macroCache[ck]) return macroCache[ck];
+    var tot = [0, 0, 0, 0];
+    r.ings.forEach(function (g) {
+      var nu = NUTR[g[0]], w = grams(g[0], g[1]);
+      if (!nu || !w) return;
+      for (var i = 0; i < 4; i++) tot[i] += nu.n[i] * w / 100;
+    });
+    var s = (r.per && r.per.n) || r.serves || 3;
+    return (macroCache[ck] = { kcal: Math.round(tot[0] / s / 10) * 10, p: Math.round(tot[1] / s), c: Math.round(tot[2] / s), f: Math.round(tot[3] / s) });
   }
 
   // ---------- menu & weekly plan ----------
@@ -387,7 +428,7 @@
       var m = match(r);
       return '<button class="rrow" data-act="open" data-id="' + r.id + '"><span class="rcat">' + (r.custom ? t('mineLabel') : t(r.cat)) + '</span>' +
         '<span class="rname">' + esc(r.name[S.lang]) + '</span>' +
-        '<span class="small muted">' + r.time + ' ' + t('min') + ', ' + (m.can ? '<span class="gold">' + t('allHome').toLowerCase() + '</span>'
+        '<span class="small muted">' + r.time + ' ' + t('min') + ', ≈ ' + macros(r).kcal + ' ' + t('kcal') + ', ' + (m.can ? '<span class="gold">' + t('allHome').toLowerCase() + '</span>'
           : (m.missing.length <= 2 ? t('missingOne') + ' ' + esc(listJoin(m.missing.map(function (k) { return ingName(k).toLowerCase(); }))) : t('missingN').toLowerCase() + ' ' + m.missing.length)) + '</span></button>';
     }
   }
@@ -451,7 +492,8 @@
       '<div style="display:flex;flex-direction:column;gap:4px"><span class="rcat" style="font-size:19px">' + (r.custom ? t('mineLabel') : t(r.cat)) + '</span><h2 class="title-xl" style="font-size:38px">' + esc(r.name[S.lang]) + '</h2></div>' +
       (r.desc ? '<p class="lead" style="margin:-8px 0 0;color:var(--muted)">' + esc(L(r.desc)) + '</p>' : '') +
       stats([[t('timeLbl'), r.time + ' ' + t('min')], [t('diffLbl'), t('diff' + (r.diff || 1))], [t('prodLbl'), haveText(m)]]) +
-      (r.keeps === 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + t('fresh') + '</em></p>' : r.keeps > 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + t('keepsN').replace('%', r.keeps) + '</em></p>' : '') +
+      (function () { var mc = macros(r); return mc.kcal ? '<p class="small muted" style="margin:-10px 0 -20px">' + (r.per ? t('perPiece').replace('%', L(r.per) || r.per.bg) : t('perServing')) + ', ' + t('approx') + '</p><div class="stats four">' + [[t('kcalLbl'), mc.kcal], [t('protein'), mc.p + ' г'], [t('carbsShort'), mc.c + ' г'], [t('fat'), mc.f + ' г']].map(function (x) { return '<div><span class="small muted">' + x[0] + '</span><span>' + x[1] + '</span></div>'; }).join('') + '</div>' : ''; })() +
+      (r.keeps === 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + t('fresh') + '</em></p>' : r.keeps > 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + (r.keeps === 1 ? t('keeps1') : t('keepsN').replace('%', r.keeps)) + '</em></p>' : '') +
       '<section><h3 class="h2">' + t('ingredients') + ' <span class="small muted" style="font-family:Onest,sans-serif">' + t('forN').replace('%', r.serves) + '</span></h3><div class="rows">' + r.ings.map(function (i) {
         var k = i[0], st = ING[k] && ING[k].staple, has = pantryHas(k);
         return '<div class="ing"><span>' + esc(ingName(k)) + (!st && !has && !optional(i) ? ' <em class="gold">' + t('missingWord') + '</em>' : '') + '</span><span class="muted">' + esc(qty(i[1])) + '</span></div>';
@@ -655,5 +697,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
-  window.__fm = { state: function () { return S; }, render: render };
+  window.__fm = { state: function () { return S; }, render: render, macros: macros, grams: grams };
 })();
