@@ -255,7 +255,7 @@
 
   // ---------- screens ----------
   function welcome() {
-    var r = byId('chicken-rice');
+    var r = byId('chicken-rice') || all()[0];
     return '<div class="welcome">' + topBar() +
       '<div class="welcome-mid"><span class="muted">' + t('demoHave') + '</span><span class="title-xl">' + esc(r.name[S.lang]) + '</span>' +
       stats([[t('timeLbl'), '35 ' + t('min')], [t('servesLbl'), '3'], [t('prodLbl'), t('allHome')]]) + '</div>' +
