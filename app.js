@@ -44,7 +44,7 @@
       planned: 'Менюто е готово', shopMade: 'Добавени % продукта в покупки', shopNothing: 'Имаш всичко нужно за седмицата', planLbl: 'Планирам',
       usedUp: '% продукта излязоха от килера', usedUp1: '1 продукт излезе от килера', shopMade1: 'Добавен 1 продукт в покупки', almost: 'Липсва ти съвсем малко', noFullMatch: 'Няма ястие само от това, което имаш.',
       nothingCook2: 'Добави продукти в килера, за да ти предложим ястие.',
-      forN: 'за % души', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
+      forN: 'за % души', fresh: 'Прави се прясно, точно преди ядене', keepsN: 'Издържа % дни в хладилника', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
     },
     en: {
       morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening',
@@ -84,7 +84,7 @@
       planned: 'The menu is ready', shopMade: 'Added % items to shopping', shopNothing: 'You have everything for the week', planLbl: 'I plan',
       usedUp: '% items left the pantry', usedUp1: '1 item left the pantry', shopMade1: 'Added 1 item to shopping', almost: 'You’re only missing a little', noFullMatch: 'Nothing can be made from only what you have.',
       nothingCook2: 'Add items to your pantry so we can suggest a meal.',
-      forN: 'for % people', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
+      forN: 'for % people', fresh: 'Make it fresh, right before eating', keepsN: 'Keeps % days in the fridge', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
     }
   };
   var UNITS_EN = [['скилидки', 'cloves'], ['скилидка', 'clove'], ['консерви', 'cans'], ['филии', 'slices'], ['с.л.', 'tbsp'], ['ч.л.', 'tsp'],
@@ -451,6 +451,7 @@
       '<div style="display:flex;flex-direction:column;gap:4px"><span class="rcat" style="font-size:19px">' + (r.custom ? t('mineLabel') : t(r.cat)) + '</span><h2 class="title-xl" style="font-size:38px">' + esc(r.name[S.lang]) + '</h2></div>' +
       (r.desc ? '<p class="lead" style="margin:-8px 0 0;color:var(--muted)">' + esc(L(r.desc)) + '</p>' : '') +
       stats([[t('timeLbl'), r.time + ' ' + t('min')], [t('diffLbl'), t('diff' + (r.diff || 1))], [t('prodLbl'), haveText(m)]]) +
+      (r.keeps === 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + t('fresh') + '</em></p>' : r.keeps > 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + t('keepsN').replace('%', r.keeps) + '</em></p>' : '') +
       '<section><h3 class="h2">' + t('ingredients') + ' <span class="small muted" style="font-family:Onest,sans-serif">' + t('forN').replace('%', r.serves) + '</span></h3><div class="rows">' + r.ings.map(function (i) {
         var k = i[0], st = ING[k] && ING[k].staple, has = pantryHas(k);
         return '<div class="ing"><span>' + esc(ingName(k)) + (!st && !has && !optional(i) ? ' <em class="gold">' + t('missingWord') + '</em>' : '') + '</span><span class="muted">' + esc(qty(i[1])) + '</span></div>';
