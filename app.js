@@ -44,7 +44,7 @@
       planned: 'Менюто е готово', shopMade: 'Добавени % продукта в покупки', shopNothing: 'Имаш всичко нужно за седмицата', planLbl: 'Планирам',
       usedUp: '% продукта излязоха от килера', usedUp1: '1 продукт излезе от килера', shopMade1: 'Добавен 1 продукт в покупки', almost: 'Липсва ти съвсем малко', noFullMatch: 'Няма ястие само от това, което имаш.',
       nothingCook2: 'Добави продукти в килера, за да ти предложим ястие.',
-      forN: 'за % души', perServing: 'На порция', perPiece: 'На %', approx: 'приблизително', kcalLbl: 'Калории', carbsShort: 'Въглех.', kcal: 'ккал', protein: 'Протеин', carbs: 'Въглехидрати', fat: 'Мазнини', fresh: 'Прави се прясно, точно преди ядене', keepsN: 'Издържа % дни в хладилника', keeps1: 'Издържа до следващия ден в хладилника', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
+      forN: 'за % порции', for1: 'за 1 порция', wholeBatch: 'за цялата тава, % #', fewer: 'По-малко порции', more: 'Повече порции', peopleLbl: 'Порции, които готвя', perServing: 'На порция', perPiece: 'На %', approx: 'приблизително', kcalLbl: 'Калории', carbsShort: 'Въглех.', kcal: 'ккал', protein: 'Протеин', carbs: 'Въглехидрати', fat: 'Мазнини', fresh: 'Прави се прясно, точно преди ядене', keepsN: 'Издържа % дни в хладилника', keeps1: 'Издържа до следващия ден в хладилника', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
     },
     en: {
       morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening',
@@ -84,7 +84,7 @@
       planned: 'The menu is ready', shopMade: 'Added % items to shopping', shopNothing: 'You have everything for the week', planLbl: 'I plan',
       usedUp: '% items left the pantry', usedUp1: '1 item left the pantry', shopMade1: 'Added 1 item to shopping', almost: 'You’re only missing a little', noFullMatch: 'Nothing can be made from only what you have.',
       nothingCook2: 'Add items to your pantry so we can suggest a meal.',
-      forN: 'for % people', perServing: 'Per serving', perPiece: 'Per %', approx: 'approximate', kcalLbl: 'Calories', carbsShort: 'Carbs', kcal: 'kcal', protein: 'Protein', carbs: 'Carbs', fat: 'Fat', fresh: 'Make it fresh, right before eating', keepsN: 'Keeps % days in the fridge', keeps1: 'Keeps until the next day in the fridge', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
+      forN: 'for % servings', for1: 'for 1 serving', wholeBatch: 'whole batch, % #', fewer: 'Fewer servings', more: 'More servings', peopleLbl: 'Servings I cook', perServing: 'Per serving', perPiece: 'Per %', approx: 'approximate', kcalLbl: 'Calories', carbsShort: 'Carbs', kcal: 'kcal', protein: 'Protein', carbs: 'Carbs', fat: 'Fat', fresh: 'Make it fresh, right before eating', keepsN: 'Keeps % days in the fridge', keeps1: 'Keeps until the next day in the fridge', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
     }
   };
   var UNITS_EN = [['скилидки', 'cloves'], ['скилидка', 'clove'], ['консерви', 'cans'], ['филии', 'slices'], ['с.л.', 'tbsp'], ['ч.л.', 'tsp'],
@@ -171,6 +171,41 @@
     return (macroCache[ck] = { kcal: Math.round(tot[0] / s / 10) * 10, p: Math.round(tot[1] / s), c: Math.round(tot[2] / s), f: Math.round(tot[3] / s) });
   }
 
+  // ---------- portions ----------
+  function people() { return Math.max(1, Math.min(12, S.people || 1)); }
+  function portionsFor(r) { if (r.per) return r.serves || 3; return (ui.portions && ui.portions[r.id]) || people(); }
+  function factor(r) { return r.per ? 1 : portionsFor(r) / (r.serves || 3); }
+  function qNum(s) { return FR[s] !== undefined ? FR[s] : parseFloat(String(s).replace(',', '.')); }
+  function qFmt(n, unit) {
+    if (/^(г|кг)$/.test(unit)) { var g = unit === 'кг' ? n * 1000 : n; if (g >= 1000) return { n: fmtNum(Math.round(g / 50) * 50 / 1000), u: 'кг' }; return { n: String(g < 20 ? Math.max(1, Math.round(g)) : Math.round(g / 5) * 5), u: 'г' }; }
+    if (/^(мл|л)$/.test(unit)) { var ml = unit === 'л' ? n * 1000 : n; if (ml >= 1000) return { n: fmtNum(Math.round(ml / 50) * 50 / 1000), u: 'л' }; return { n: String(ml < 30 ? Math.max(5, Math.round(ml / 5) * 5) : Math.round(ml / 10) * 10), u: 'мл' }; }
+    var r = n >= 3 ? Math.round(n * 2) / 2 : Math.max(0.25, Math.round(n * 4) / 4);
+    return { n: fmtNum(r), u: unit };
+  }
+  var WHOLE = /^(филии|филия|скилидки|скилидка|стръка|стрък|листа|лист|филета|филе|пържоли|пържола|шницела|шницел|бутчета|бутче|кубче)$/;
+  var SING = { 'филии': 'филия', 'скилидки': 'скилидка', 'стръка': 'стрък', 'листа': 'лист', 'филета': 'филе', 'пържоли': 'пържола', 'шницела': 'шницел', 'бутчета': 'бутче', 'глави': 'глава', 'консерви': 'консерва', 'пакетчета': 'пакетче' };
+  var PLUR = { 'филия': 'филии', 'скилидка': 'скилидки', 'стрък': 'стръка', 'лист': 'листа', 'глава': 'глави', 'консерва': 'консерви' };
+  function scaleQty(q, f, key) {
+    if (!q || f === 1) return q;
+    var lead = /^(\s*)([0-9]+(?:[.,][0-9]+)?|[½¼¾])(\s*)([^\s(]*)(.*)$/.exec(q);
+    if (!lead) return q;
+    if (/^щипк/.test(lead[4])) return q;
+    var n = qNum(lead[2]) * f, unit = lead[4], rest = lead[5], word = unit, txt;
+    if (/^(кг|г|мл|л)$/.test(unit)) { var r = qFmt(n, unit); txt = r.n + lead[3] + r.u; }
+    else {
+      var whole = WHOLE.test(unit) || (key === 'eggs' && /^бр\.?$/.test(unit)) || /^(бутчета|филета|пържоли|шницела)$/.test(unit);
+      var v = whole ? Math.max(1, Math.round(n)) : (n >= 3 ? Math.round(n * 2) / 2 : Math.max(0.25, Math.round(n * 4) / 4));
+      if (v <= 1 && SING[unit]) word = SING[unit]; else if (v > 1 && PLUR[unit]) word = PLUR[unit];
+      txt = fmtNum(v) + lead[3] + word;
+    }
+    rest = rest.replace(/\((около\s*)?([0-9]+(?:[.,][0-9]+)?)(\s*)(кг|г|мл|л|листа|с\.л\.)(?=[\s,)])/, function (m, about, num, gap, u) {
+      if (u === 'листа' || u === 'с.л.') return '(' + (about || '') + Math.max(1, Math.round(qNum(num) * f)) + gap + u;
+      var r = qFmt(qNum(num) * f, u); return '(' + (about || '') + r.n + gap + r.u;
+    });
+    rest = rest.replace(/\((\d+)\s*×\s*(\d+)\s*г\)/, function (m, a, b) { return '(около ' + qFmt(a * b * f, 'г').n + ' г)'; });
+    return lead[1] + txt + rest;
+  }
+
   // ---------- menu & weekly plan ----------
   function seeded(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return Math.abs(h); }
   function keyOf(dt) { return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
@@ -252,7 +287,7 @@
           if ((ING[key] && ING[key].staple) || optional(g) || pantryHas(key)) return;
           need[key] = need[key] || {};
           var p = parseQty(g[1]);
-          if (p) need[key][p.u] = (need[key][p.u] || 0) + p.n;
+          if (p) need[key][p.u] = (need[key][p.u] || 0) + p.n * (r.per ? 1 : people() / (r.serves || 3));
         });
       });
     }
@@ -472,6 +507,7 @@
       '<div class="setting"><span class="sname">' + t('theme') + '</span><div class="tabs-u tight">' + opt('theme', 'dark', S.theme !== 'light', t('themeGreen')) + opt('theme', 'light', S.theme === 'light', t('light')) + '</div></div>' +
       '<div class="setting" style="flex-wrap:wrap;row-gap:4px"><span class="sname">' + t('planLbl') + '</span><div class="tabs-u tight" role="group" aria-label="' + t('planLbl') + '">' +
         SLOTS.map(function (sl) { var on = planSlots().indexOf(sl) !== -1; return '<button data-act="planSlot" data-v="' + sl + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + t(sl) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="setting"><span class="sname">' + t('peopleLbl') + '</span><span class="stepper"><button class="icon-plain" data-act="people" data-v="-1" aria-label="' + t('fewer') + '">−</button><span style="min-width:24px;text-align:center;font-size:17px">' + people() + '</span><button class="icon-plain" data-act="people" data-v="1" aria-label="' + t('more') + '">+</button></span></div>' +
       '<label class="setting"><span class="sname">' + t('yourName') + '</span><input id="name" class="field" value="' + esc(S.name) + '" placeholder="' + t('namePh') + '" maxlength="30" style="width:150px;text-align:right"></label></div>' +
       '<section class="block"><h2 class="h2">' + t('install') + '</h2><p class="small muted" style="margin:0;line-height:1.6">' + t('installHint') + '</p></section>' +
       '<p class="small muted" style="margin:0">' + t('guestNote') + '</p>' +
@@ -494,9 +530,11 @@
       stats([[t('timeLbl'), r.time + ' ' + t('min')], [t('diffLbl'), t('diff' + (r.diff || 1))], [t('prodLbl'), haveText(m)]]) +
       (function () { var mc = macros(r); return mc.kcal ? '<p class="small muted" style="margin:-10px 0 -20px">' + (r.per ? t('perPiece').replace('%', L(r.per) || r.per.bg) : t('perServing')) + ', ' + t('approx') + '</p><div class="stats four">' + [[t('kcalLbl'), mc.kcal], [t('protein'), mc.p + ' г'], [t('carbsShort'), mc.c + ' г'], [t('fat'), mc.f + ' г']].map(function (x) { return '<div><span class="small muted">' + x[0] + '</span><span>' + x[1] + '</span></div>'; }).join('') + '</div>' : ''; })() +
       (r.keeps === 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + t('fresh') + '</em></p>' : r.keeps > 0 ? '<p class="small" style="margin:-10px 0 0"><em class="gold" style="font-family:Cormorant Garamond,serif;font-size:17px">' + (r.keeps === 1 ? t('keeps1') : t('keepsN').replace('%', r.keeps)) + '</em></p>' : '') +
-      '<section><h3 class="h2">' + t('ingredients') + ' <span class="small muted" style="font-family:Onest,sans-serif">' + t('forN').replace('%', r.serves) + '</span></h3><div class="rows">' + r.ings.map(function (i) {
+      '<section><h3 class="h2">' + t('ingredients') + ' <span class="small muted" style="font-family:Onest,sans-serif">' + (r.per ? t('wholeBatch').replace('%', r.per.n).replace('#', L(r.per) || r.per.bg) : (portionsFor(r) === 1 ? t('for1') : t('forN').replace('%', portionsFor(r)))) + '</span>' +
+        (r.per ? '' : '<span class="stepper"><button class="icon-plain" data-act="portion" data-id="' + r.id + '" data-v="-1" aria-label="' + t('fewer') + '">−</button><button class="icon-plain" data-act="portion" data-id="' + r.id + '" data-v="1" aria-label="' + t('more') + '">+</button></span>') +
+        '</h3><div class="rows">' + r.ings.map(function (i) {
         var k = i[0], st = ING[k] && ING[k].staple, has = pantryHas(k);
-        return '<div class="ing"><span>' + esc(ingName(k)) + (!st && !has && !optional(i) ? ' <em class="gold">' + t('missingWord') + '</em>' : '') + '</span><span class="muted">' + esc(qty(i[1])) + '</span></div>';
+        return '<div class="ing"><span>' + esc(ingName(k)) + (!st && !has && !optional(i) ? ' <em class="gold">' + t('missingWord') + '</em>' : '') + '</span><span class="muted">' + esc(qty(scaleQty(i[1], factor(r), k))) + '</span></div>';
       }).join('') + '</div></section>' +
       (steps(r).length ? '<section><h3 class="h2" style="margin-bottom:12px">' + t('steps') + '</h3><ol class="steps">' + steps(r).map(function (s, n) { return '<li><span class="num">' + (n + 1) + '</span><span>' + esc(s) + '</span></li>'; }).join('') + '</ol></section>' : '') +
       (r.tip ? '<section class="tipbox"><h3 class="h2">' + t('tipLbl') + '</h3><p class="lead" style="margin:0">' + esc(L(r.tip)) + '</p></section>' : '') +
@@ -642,6 +680,12 @@
     S.eaten[d][s] = { used: used };
     if (used.length) toast(used.length === 1 ? t('usedUp1') : t('usedUp').replace('%', used.length));
   };
+  actions.portion = function (el) {
+    var r = byId(el.dataset.id); if (!r) return;
+    ui.portions = ui.portions || {};
+    ui.portions[r.id] = Math.max(1, Math.min(12, portionsFor(r) + (+el.dataset.v)));
+  };
+  actions.people = function (el) { S.people = Math.max(1, Math.min(12, people() + (+el.dataset.v))); ui.portions = {}; };
   actions.weekNav = function (el) { ui.weekOffset = Math.max(0, (ui.weekOffset || 0) + (+el.dataset.v)); ui.clearArmed = false; };
   actions.planWeek = function () { planWeek(addDays(weekStart(todayKey()), 7 * (ui.weekOffset || 0))); toast(t('planned')); };
   actions.clearWeek = function () { if (!ui.clearArmed) { ui.clearArmed = true; return; } clearWeek(addDays(weekStart(todayKey()), 7 * (ui.weekOffset || 0))); ui.clearArmed = false; };
@@ -697,5 +741,5 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
-  window.__fm = { state: function () { return S; }, render: render, macros: macros, grams: grams };
+  window.__fm = { state: function () { return S; }, render: render, macros: macros, grams: grams, scaleQty: scaleQty };
 })();
