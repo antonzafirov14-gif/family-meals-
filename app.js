@@ -152,7 +152,7 @@
     if (!S.menu[k]) S.menu[k] = {};
     var used = weekIds(weekStart(k));
     slots.forEach(function (s) {
-      if (!S.menu[k][s] || !byId(S.menu[k][s])) { S.menu[k][s] = pickFor(s, used, k); used.push(S.menu[k][s]); }
+      if (!S.menu[k][s] || !byId(S.menu[k][s])) { var id = pickFor(s, used, k); if (id) { S.menu[k][s] = id; used.push(id); } else delete S.menu[k][s]; }
     });
   }
   function todayMenu() {
@@ -196,7 +196,7 @@
       var n = sums[u];
       if (u === 'г' && n >= 1000) return fmtNum(n / 1000) + ' кг';
       if (u === 'мл' && n >= 1000) return fmtNum(n / 1000) + ' л';
-      return fmtNum(n) + ' ' + u;
+      return fmtNum(n) + ' ' + (n === 1 && u === 'глави' ? 'глава' : n === 1 && u === 'консерви' ? 'консерва' : n === 1 && u === 'филии' ? 'филия' : u);
     }).join(' + ');
   }
   function weekNeeds(start) {
@@ -276,7 +276,9 @@
   function todayView() {
     var menu = todayMenu(), d = todayKey();
     var dateStr = new Date().toLocaleDateString(S.lang === 'bg' ? 'bg-BG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-    var slot = nextSlot(d), r = byId(menu[slot]), m = match(r);
+    var slot = nextSlot(d), r = byId(menu[slot]);
+    if (!r) { slot = slotsFor(d).filter(function (x) { return byId(menu[x]); })[0] || slot; r = byId(menu[slot]) || all()[0]; }
+    var m = match(r);
     var h = '<main class="screen">' + topBar(esc(dateStr)) +
       '<section class="hero"><span class="muted">' + greeting() + (S.name ? ', ' + esc(S.name) : '') + '. ' + t('next_' + slot) + '</span>' +
       '<h1 class="title-xl">' + esc(r.name[S.lang]) + '</h1></section>' +
