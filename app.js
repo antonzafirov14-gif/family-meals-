@@ -38,6 +38,12 @@
       startCooking: 'Започни да готвиш', suggestOther: 'Предложи друго', allHome: 'Всички вкъщи', missingN: 'Липсват', missingOne: 'липсва',
       missingWord: 'липсва', timeLbl: 'Време', servesLbl: 'Порции', prodLbl: 'Продукти', youHave: 'Вкъщи имаш', change: 'Промени',
       buy: 'За купуване', andMore: 'и още', mineLabel: 'Твоя рецепта', and: 'и', themeGreen: 'Тъмнозелена',
+      week: 'Седмицата', prevWeek: 'Предишна седмица', nextWeek: 'Следваща седмица', planWeek: 'Предложи меню', clearWeek: 'Изчисти седмицата',
+      clearConfirm: 'Натисни пак, за да изчистиш', weekHint: 'Направи менюто в неделя, после един пазар за цялата седмица. Сменяй ястията с ⇄.',
+      todayWord: 'днес', weekPast: 'Тази седмица мина.', weekShop: 'Списък за пазар за седмицата', suggestOne: 'Предложи ястие',
+      planned: 'Менюто е готово', shopMade: 'Добавени % продукта в покупки', shopNothing: 'Имаш всичко нужно за седмицата', planLbl: 'Планирам',
+      usedUp: '% продукта излязоха от килера', usedUp1: '1 продукт излезе от килера', shopMade1: 'Добавен 1 продукт в покупки', almost: 'Липсва ти съвсем малко', noFullMatch: 'Няма ястие само от това, което имаш.',
+      nothingCook2: 'Добави продукти в килера, за да ти предложим ястие.',
       forN: 'за % души', diffLbl: 'Трудност', diff1: 'Лесно', diff2: 'Средно', diff3: 'По-сложно', tipLbl: 'Съвет'
     },
     en: {
@@ -72,6 +78,12 @@
       startCooking: 'Start cooking', suggestOther: 'Suggest another', allHome: 'All at home', missingN: 'Missing', missingOne: 'missing',
       missingWord: 'missing', timeLbl: 'Time', servesLbl: 'Servings', prodLbl: 'Ingredients', youHave: 'At home you have', change: 'Change',
       buy: 'To buy', andMore: 'and', mineLabel: 'Your recipe', and: 'and', themeGreen: 'Dark green',
+      week: 'The week', prevWeek: 'Previous week', nextWeek: 'Next week', planWeek: 'Suggest a menu', clearWeek: 'Clear the week',
+      clearConfirm: 'Tap again to clear', weekHint: 'Plan the menu on Sunday, then do one shop for the whole week. Swap dishes with ⇄.',
+      todayWord: 'today', weekPast: 'This week is over.', weekShop: 'Shopping list for the week', suggestOne: 'Suggest a dish',
+      planned: 'The menu is ready', shopMade: 'Added % items to shopping', shopNothing: 'You have everything for the week', planLbl: 'I plan',
+      usedUp: '% items left the pantry', usedUp1: '1 item left the pantry', shopMade1: 'Added 1 item to shopping', almost: 'You’re only missing a little', noFullMatch: 'Nothing can be made from only what you have.',
+      nothingCook2: 'Add items to your pantry so we can suggest a meal.',
       forN: 'for % people', diffLbl: 'Difficulty', diff1: 'Easy', diff2: 'Medium', diff3: 'Harder', tipLbl: 'Tip'
     }
   };
@@ -118,22 +130,92 @@
     return { need: need.length, have: have.length, missing: missing, score: need.length ? have.length / need.length : 0, can: missing.length === 0 };
   }
 
-  // ---------- today's menu ----------
+  // ---------- menu & weekly plan ----------
   function seeded(str) { var h = 0; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return Math.abs(h); }
-  function pickFor(slot, exclude) {
-    var pool = all().filter(function (r) { return r.cat === slot && r.id !== exclude; });
-    if (!pool.length) pool = all().filter(function (r) { return r.cat === slot; });
-    var day = todayKey();
+  function keyOf(dt) { return dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2) + '-' + ('0' + dt.getDate()).slice(-2); }
+  function parseKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(k, n) { var dt = parseKey(k); dt.setDate(dt.getDate() + n); return keyOf(dt); }
+  function weekStart(k) { return addDays(k, -parseKey(k).getDay()); } // week starts on Sunday
+  function planSlots() { var p = (S.planSlots || SLOTS).filter(function (s) { return SLOTS.indexOf(s) !== -1; }); return p.length ? p : SLOTS.slice(); }
+  function slotsFor(k) { var m = S.menu[k] || {}; return SLOTS.filter(function (s) { return planSlots().indexOf(s) !== -1 || m[s]; }); }
+  function weekIds(start) { var ids = []; for (var i = 0; i < 7; i++) { var m = S.menu[addDays(start, i)] || {}; for (var s in m) if (m[s]) ids.push(m[s]); } return ids; }
+  function pickFor(slot, exclude, dayKey) {
+    exclude = exclude || [];
+    var base = all().filter(function (r) { return r.cat === slot; });
+    var pool = base.filter(function (r) { return exclude.indexOf(r.id) === -1; });
+    if (!pool.length) pool = base;
+    var day = dayKey || todayKey();
     pool.sort(function (a, b) { return (match(b).score - match(a).score) || (seeded(day + a.id) - seeded(day + b.id)); });
     return pool[0] ? pool[0].id : null;
   }
+  function fillDay(k, slots) {
+    if (!S.menu[k]) S.menu[k] = {};
+    var used = weekIds(weekStart(k));
+    slots.forEach(function (s) {
+      if (!S.menu[k][s] || !byId(S.menu[k][s])) { S.menu[k][s] = pickFor(s, used, k); used.push(S.menu[k][s]); }
+    });
+  }
   function todayMenu() {
     var d = todayKey();
-    if (!S.menu[d]) { S.menu = {}; S.menu[d] = {}; }
-    SLOTS.forEach(function (s) { if (!S.menu[d][s] || !byId(S.menu[d][s])) S.menu[d][s] = pickFor(s); });
-    if (!S.eaten[d]) { S.eaten = {}; S.eaten[d] = {}; }
+    fillDay(d, planSlots());
+    if (!S.eaten[d]) S.eaten[d] = {};
+    var cutoff = addDays(d, -14);
+    Object.keys(S.menu).forEach(function (k) { if (k < cutoff) delete S.menu[k]; });
+    Object.keys(S.eaten).forEach(function (k) { if (k < cutoff) delete S.eaten[k]; });
     save();
     return S.menu[d];
+  }
+  function planWeek(start) {
+    var today = todayKey();
+    for (var i = 0; i < 7; i++) { var k = addDays(start, i); if (k >= today) fillDay(k, planSlots()); }
+  }
+  function clearWeek(start) {
+    var today = todayKey();
+    for (var i = 0; i < 7; i++) { var k = addDays(start, i); if (k >= today) { delete S.menu[k]; if (S.eaten[k]) delete S.eaten[k]; } }
+  }
+
+  // ---------- shopping list from the plan ----------
+  var FRACT = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3 };
+  var UNIT = { 'г': ['г', 1], 'кг': ['г', 1000], 'мл': ['мл', 1], 'л': ['мл', 1000], 'бр.': ['бр.', 1], 'консерва': ['консерви', 1], 'консерви': ['консерви', 1],
+    'скилидка': ['скилидки', 1], 'скилидки': ['скилидки', 1], 'филии': ['филии', 1], 'филия': ['филии', 1], 'глава': ['глави', 1], 'стръка': ['стръка', 1],
+    'с.л.': ['с.л.', 1], 'ч.л.': ['ч.л.', 1] };
+  function parseQty(q) {
+    var m = /^\s*([0-9]+(?:[.,][0-9]+)?|[½¼¾⅓])\s*(\S+)?/.exec(q || '');
+    if (!m) return null;
+    var n = FRACT[m[1]] !== undefined ? FRACT[m[1]] : parseFloat(m[1].replace(',', '.'));
+    var u = UNIT[(m[2] || '').replace(/[()]/g, '')];
+    return u ? { n: n * u[1], u: u[0] } : { n: n, u: 'бр.' };
+  }
+  function fmtNum(n) {
+    var r = Math.round(n * 4) / 4, whole = Math.floor(r), f = r - whole;
+    var frac = f === 0.5 ? '½' : f === 0.25 ? '¼' : f === 0.75 ? '¾' : '';
+    return f && !frac ? String(Math.round(n * 10) / 10).replace('.', ',') : (whole ? whole : '') + frac || '0';
+  }
+  function fmtAmount(sums) {
+    return Object.keys(sums).map(function (u) {
+      var n = sums[u];
+      if (u === 'г' && n >= 1000) return fmtNum(n / 1000) + ' кг';
+      if (u === 'мл' && n >= 1000) return fmtNum(n / 1000) + ' л';
+      return fmtNum(n) + ' ' + u;
+    }).join(' + ');
+  }
+  function weekNeeds(start) {
+    var today = todayKey(), need = {};
+    for (var i = 0; i < 7; i++) {
+      var k = addDays(start, i); if (k < today) continue;
+      var m = S.menu[k] || {};
+      Object.keys(m).forEach(function (s) {
+        var r = byId(m[s]); if (!r || (S.eaten[k] && S.eaten[k][s])) return;
+        r.ings.forEach(function (g) {
+          var key = g[0];
+          if ((ING[key] && ING[key].staple) || optional(g) || pantryHas(key)) return;
+          need[key] = need[key] || {};
+          var p = parseQty(g[1]);
+          if (p) need[key][p.u] = (need[key][p.u] || 0) + p.n;
+        });
+      });
+    }
+    return need;
   }
 
   // ---------- icons ----------
@@ -148,6 +230,7 @@
     plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
     back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
     logo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 3v8a2 2 0 002 2v8M11 3v6M7 7h4M17 3c-2 2-2 6 0 8v10"/></svg>'
   };
@@ -184,8 +267,9 @@
   function greeting() { var h = new Date().getHours(); return h < 12 ? t('morning') : h < 18 ? t('day') : t('evening'); }
   function nextSlot(d) {
     var h = new Date().getHours(), start = h < 10 ? 0 : h < 14 ? 1 : h < 17 ? 2 : 3;
-    for (var i = start; i < SLOTS.length; i++) if (!(S.eaten[d] && S.eaten[d][SLOTS[i]])) return SLOTS[i];
-    return 'dinner';
+    var sl = slotsFor(d);
+    for (var i = start; i < SLOTS.length; i++) if (sl.indexOf(SLOTS[i]) !== -1 && !(S.eaten[d] && S.eaten[d][SLOTS[i]])) return SLOTS[i];
+    return sl[sl.length - 1];
   }
   function haveText(m) { return m.can ? t('allHome') : t('missingN') + ' ' + m.missing.length; }
 
@@ -210,14 +294,7 @@
     }
 
     h += '<section class="block"><h2 class="h2">' + t('onMenu') + '</h2><div class="rows">';
-    SLOTS.forEach(function (s) {
-      var rr = byId(menu[s]); if (!rr) return;
-      var eaten = S.eaten[d] && S.eaten[d][s];
-      h += '<div class="mrow ' + (eaten ? 'eaten' : '') + (s === slot && !eaten ? ' next' : '') + '"><span class="time">' + SLOT_TIME[s].replace(/^0/, '') + '</span>' +
-        '<button class="mname" data-act="open" data-id="' + rr.id + '">' + esc(rr.name[S.lang]) + '</button>' +
-        '<button class="icon-plain" data-act="swap" data-slot="' + s + '" aria-label="' + t('swap') + ': ' + t(s) + '">' + I.swap + '</button>' +
-        checkBox(eaten, 'eaten', 'data-slot="' + s + '"', t('cooked') + ': ' + rr.name[S.lang]) + '</div>';
-    });
+    slotsFor(d).forEach(function (s) { h += mealRow(d, s, { next: s === slot }); });
     h += '</div></section>';
 
     if (S.pantry.length && !ui.picking) {
@@ -231,6 +308,44 @@
       h += '<button class="buyline" data-act="go" data-v="shop" data-tab="list"><span class="muted">' + t('buy') + ':</span> ' +
         esc(names.join(', ')) + (open.length > 3 ? ' ' + t('andMore') + ' ' + (open.length - 3) : '') + '</button>';
     }
+    return h + '</main>';
+  }
+
+  function dayLabel(k, opts) {
+    var s = parseKey(k).toLocaleDateString(S.lang === 'bg' ? 'bg-BG' : 'en-GB', opts || { weekday: 'long', day: 'numeric', month: 'long' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function mealRow(k, s, opts) {
+    var m = S.menu[k] || {}, r = m[s] && byId(m[s]), eaten = S.eaten[k] && S.eaten[k][s];
+    var cls = 'mrow ' + (eaten ? 'eaten' : '') + (opts && opts.next ? ' next' : '');
+    var lead = opts && opts.label ? '<span class="time slotname">' + t(s) + '</span>' : '<span class="time">' + SLOT_TIME[s].replace(/^0/, '') + '</span>';
+    if (!r) return '<div class="' + cls + '">' + lead + '<button class="mname link" style="font-family:Onest,sans-serif;font-size:15px;text-decoration-color:var(--gline)" data-act="fillSlot" data-day="' + k + '" data-slot="' + s + '">' + t('suggestOne') + '</button></div>';
+    return '<div class="' + cls + '">' + lead +
+      '<button class="mname" data-act="open" data-id="' + r.id + '">' + esc(r.name[S.lang]) + '</button>' +
+      '<button class="icon-plain" data-act="swap" data-day="' + k + '" data-slot="' + s + '" aria-label="' + t('swap') + ': ' + t(s) + '">' + I.swap + '</button>' +
+      (opts && opts.removable ? '<button class="icon-plain" data-act="removeMeal" data-day="' + k + '" data-slot="' + s + '" aria-label="' + t('removeRow') + ': ' + esc(r.name[S.lang]) + '">' + I.x + '</button>'
+        : checkBox(eaten, 'eaten', 'data-day="' + k + '" data-slot="' + s + '"', t('cooked') + ': ' + r.name[S.lang])) + '</div>';
+  }
+
+  function weekView() {
+    var today = todayKey(), start = addDays(weekStart(today), 7 * (ui.weekOffset || 0)), end = addDays(start, 6);
+    var range = dayLabel(start, { day: 'numeric', month: 'short' }) + ' – ' + dayLabel(end, { day: 'numeric', month: 'short' });
+    var h = '<main class="screen">' + topBar() +
+      '<div style="display:flex;flex-direction:column;gap:6px"><h1 class="h1">' + t('week') + '</h1>' +
+      '<div class="row" style="gap:4px;margin-left:-10px"><button class="icon-plain" data-act="weekNav" data-v="-1" aria-label="' + t('prevWeek') + '">' + I.back + '</button>' +
+      '<span class="muted" style="min-width:150px;text-align:center">' + esc(range) + '</span>' +
+      '<button class="icon-plain" data-act="weekNav" data-v="1" aria-label="' + t('nextWeek') + '" style="transform:scaleX(-1)">' + I.back + '</button></div></div>' +
+      '<p class="small muted" style="margin:-12px 0 0;line-height:1.6">' + t('weekHint') + '</p>' +
+      '<div class="actions" style="flex-wrap:wrap"><button class="btn btn-gold" data-act="planWeek">' + t('planWeek') + '</button>' +
+      '<button class="link" data-act="clearWeek">' + (ui.clearArmed ? t('clearConfirm') : t('clearWeek')) + '</button></div>';
+    for (var i = 0; i < 7; i++) {
+      var k = addDays(start, i);
+      if (k < today) continue;
+      h += '<section class="block"><h2 class="h2">' + esc(dayLabel(k)) + (k === today ? ' <em class="gold" style="font-size:18px">' + t('todayWord') + '</em>' : '') + '</h2><div class="rows">' +
+        slotsFor(k).map(function (s) { return mealRow(k, s, { label: true, removable: true }); }).join('') + '</div></section>';
+    }
+    if (end < today) h += '<p class="empty">' + t('weekPast') + '</p>';
+    h += '<button class="btn btn-line btn-block" data-act="weekShop">' + I.cart + t('weekShop') + '</button>';
     return h + '</main>';
   }
 
@@ -255,18 +370,24 @@
     });
     var pre = '';
     if (ui.filter === 'cookNow') {
-      list.sort(function (a, b) { return match(b).score - match(a).score; });
-      var full = list.filter(function (r) { return match(r).can; });
-      if (full.length) list = full; else { list = list.slice(0, 6); pre = '<p class="small muted" style="margin:14px 0 0">' + t('nothingCook') + '</p>'; }
+      var full = list.filter(function (r) { return match(r).can; }).sort(function (a, b) { return a.time - b.time; });
+      var near = list.filter(function (r) { var m = match(r); return !m.can && m.missing.length <= 2 && m.have > 0; })
+        .sort(function (a, b) { return (match(a).missing.length - match(b).missing.length) || (a.time - b.time); }).slice(0, 8);
+      if (!full.length && !near.length) return '<p class="empty">' + t('nothingCook2') + '</p>';
+      return (full.length ? full.map(rrowHtml).join('') : '<p class="small muted" style="margin:14px 0 0">' + t('noFullMatch') + '</p>') +
+        (near.length ? '<h2 class="h2" style="margin-top:26px">' + t('almost') + '</h2>' + near.map(rrowHtml).join('') : '');
     }
     if (!list.length) return '<p class="empty">' + t('noResults') + '</p>';
-    return pre + list.map(function (r) {
+    return pre + list.map(rrowHtml).join('');
+  }
+  function rrowHtml(r) {
+    {
       var m = match(r);
       return '<button class="rrow" data-act="open" data-id="' + r.id + '"><span class="rcat">' + (r.custom ? t('mineLabel') : t(r.cat)) + '</span>' +
         '<span class="rname">' + esc(r.name[S.lang]) + '</span>' +
         '<span class="small muted">' + r.time + ' ' + t('min') + ', ' + (m.can ? '<span class="gold">' + t('allHome').toLowerCase() + '</span>'
-          : (m.missing.length === 1 ? t('missingOne') + ' ' + esc(ingName(m.missing[0]).toLowerCase()) : t('missingN').toLowerCase() + ' ' + m.missing.length)) + '</span></button>';
-    }).join('');
+          : (m.missing.length <= 2 ? t('missingOne') + ' ' + esc(listJoin(m.missing.map(function (k) { return ingName(k).toLowerCase(); }))) : t('missingN').toLowerCase() + ' ' + m.missing.length)) + '</span></button>';
+    }
   }
 
   function shopView() {
@@ -283,7 +404,7 @@
         h += '<div class="rows">' + items.map(function (i) {
           var nm = i.key ? ingName(i.key) : i.name;
           return '<div class="srow ' + (i.done ? 'eaten' : '') + '">' + checkBox(i.done, 'toggle', 'data-id="' + i.id + '"', nm) +
-            '<span class="sname">' + esc(nm) + '</span><button class="icon-plain" data-act="delShop" data-id="' + i.id + '" aria-label="' + t('removeRow') + ': ' + esc(nm) + '">' + I.x + '</button></div>';
+            '<span class="sname">' + esc(nm) + (i.qty ? ' <span class="muted small" style="margin-left:6px">' + esc(i.qty) + '</span>' : '') + '</span><button class="icon-plain" data-act="delShop" data-id="' + i.id + '" aria-label="' + t('removeRow') + ': ' + esc(nm) + '">' + I.x + '</button></div>';
         }).join('') + '</div>';
         var bought = S.shopping.filter(function (i) { return i.done; }).length;
         if (bought) h += '<button class="btn btn-gold" style="align-self:flex-start" data-act="toPantry">' + t('moveToPantry') + ' (' + bought + ')</button>';
@@ -306,6 +427,8 @@
     return '<main class="screen">' + topBar() + '<h1 class="h1">' + t('settings') + '</h1><div class="rows">' +
       '<div class="setting"><span class="sname">' + t('language') + '</span><div class="tabs-u tight">' + opt('lang', 'bg', S.lang === 'bg', 'Български') + opt('lang', 'en', S.lang === 'en', 'English') + '</div></div>' +
       '<div class="setting"><span class="sname">' + t('theme') + '</span><div class="tabs-u tight">' + opt('theme', 'dark', S.theme !== 'light', t('themeGreen')) + opt('theme', 'light', S.theme === 'light', t('light')) + '</div></div>' +
+      '<div class="setting" style="flex-wrap:wrap;row-gap:4px"><span class="sname">' + t('planLbl') + '</span><div class="tabs-u tight" role="group" aria-label="' + t('planLbl') + '">' +
+        SLOTS.map(function (sl) { var on = planSlots().indexOf(sl) !== -1; return '<button data-act="planSlot" data-v="' + sl + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + t(sl) + '</button>'; }).join('') + '</div></div>' +
       '<label class="setting"><span class="sname">' + t('yourName') + '</span><input id="name" class="field" value="' + esc(S.name) + '" placeholder="' + t('namePh') + '" maxlength="30" style="width:150px;text-align:right"></label></div>' +
       '<section class="block"><h2 class="h2">' + t('install') + '</h2><p class="small muted" style="margin:0;line-height:1.6">' + t('installHint') + '</p></section>' +
       '<p class="small muted" style="margin:0">' + t('guestNote') + '</p>' +
@@ -313,7 +436,7 @@
   }
 
   function nav() {
-    var tabs = [['today', I.home], ['recipes', I.book], ['shop', I.cart], ['me', I.user]];
+    var tabs = [['today', I.home], ['week', I.cal], ['recipes', I.book], ['shop', I.cart], ['me', I.user]];
     return '<nav class="tabs"><div class="brand wordmark">Family Meals</div>' + tabs.map(function (x) {
       return '<button data-act="go" data-v="' + x[0] + '" class="' + (ui.view === x[0] ? 'on' : '') + '" aria-current="' + (ui.view === x[0] ? 'page' : 'false') + '">' + x[1] + '<span>' + (x[0] === 'shop' ? t('shopping') : t(x[0])) + '</span></button>';
     }).join('') + '</nav>';
@@ -396,7 +519,7 @@
     applyTheme();
     root.className = S.started ? 'app has-nav' : 'app';
     if (!S.started) { root.innerHTML = welcome(); sheetRoot.innerHTML = ''; return; }
-    var v = ui.view === 'recipes' ? recipesView() : ui.view === 'shop' ? shopView() : ui.view === 'me' ? meView() : todayView();
+    var v = ui.view === 'week' ? weekView() : ui.view === 'recipes' ? recipesView() : ui.view === 'shop' ? shopView() : ui.view === 'me' ? meView() : todayView();
     root.innerHTML = v + nav();
     var r = !ui.draft && ui.sheet && byId(ui.sheet);
     var key = ui.draft ? 'form:' + (ui.draft.id || 'new') : r ? r.id : '';
@@ -413,9 +536,11 @@
   }
 
   function addPantry(k) { if (k && !pantryHas(k)) S.pantry.push(k); }
-  function addShop(name, key) {
-    var exists = S.shopping.some(function (i) { return !i.done && (key ? i.key === key : i.name.toLowerCase() === name.toLowerCase()); });
-    if (!exists) S.shopping.push({ id: uid(), name: name, key: key || null, done: false });
+  function addShop(name, key, qtyText, fromPlan) {
+    var ex = S.shopping.filter(function (i) { return !i.done && (key ? i.key === key : i.name.toLowerCase() === name.toLowerCase()); })[0];
+    if (ex) { if (qtyText) ex.qty = qtyText; if (fromPlan) ex.plan = true; return false; }
+    S.shopping.push({ id: uid(), name: name, key: key || null, done: false, qty: qtyText || '', plan: !!fromPlan });
+    return true;
   }
 
   var actions = {
@@ -438,7 +563,6 @@
     draftCat: function (el) { ui.draft.cat = el.dataset.v; },
     draftAddIng: function () { ui.draft.ings.push({ n: '', q: '' }); },
     draftDelIng: function (el) { ui.draft.ings.splice(+el.dataset.i, 1); if (!ui.draft.ings.length) ui.draft.ings.push({ n: '', q: '' }); },
-    eaten: function (el) { var d = todayKey(), s = el.dataset.slot; S.eaten[d][s] = !S.eaten[d][s]; },
     pantryAdd: function (el) { addPantry(el.dataset.k); },
     pick: function () { ui.picking = true; },
     pickToggle: function (el) { var k = el.dataset.k; ui.picking = true; if (pantryHas(k)) S.pantry = S.pantry.filter(function (x) { return x !== k; }); else addPantry(k); },
@@ -454,11 +578,49 @@
 
   // Swap cycles through every recipe of the slot.
   actions.swap = function (el) {
-    var d = todayKey(), s = el.dataset.slot;
+    var d = el.dataset.day || todayKey(), s = el.dataset.slot;
+    if (!S.menu[d]) S.menu[d] = {};
+    var used = weekIds(weekStart(d));
     var pool = all().filter(function (r) { return r.cat === s; });
     var idx = pool.map(function (r) { return r.id; }).indexOf(S.menu[d][s]);
-    S.menu[d][s] = pool[(idx + 1) % pool.length].id;
-    S.eaten[d][s] = false;
+    for (var n = 1; n <= pool.length; n++) { var c = pool[(idx + n) % pool.length]; if (used.indexOf(c.id) === -1 || n === pool.length) { S.menu[d][s] = c.id; break; } }
+    if (S.eaten[d]) S.eaten[d][s] = false;
+  };
+  actions.eaten = function (el) {
+    var d = el.dataset.day || todayKey(), s = el.dataset.slot;
+    if (!S.eaten[d]) S.eaten[d] = {};
+    var cur = S.eaten[d][s];
+    if (cur) { (cur.used || []).forEach(addPantry); S.eaten[d][s] = false; return; }
+    var r = byId((S.menu[d] || {})[s]), used = [];
+    if (r) r.ings.forEach(function (g) { var k = g[0]; if (!optional(g) && !(ING[k] && ING[k].staple) && pantryHas(k)) used.push(k); });
+    S.pantry = S.pantry.filter(function (k) { return used.indexOf(k) === -1; });
+    S.eaten[d][s] = { used: used };
+    if (used.length) toast(used.length === 1 ? t('usedUp1') : t('usedUp').replace('%', used.length));
+  };
+  actions.weekNav = function (el) { ui.weekOffset = Math.max(0, (ui.weekOffset || 0) + (+el.dataset.v)); ui.clearArmed = false; };
+  actions.planWeek = function () { planWeek(addDays(weekStart(todayKey()), 7 * (ui.weekOffset || 0))); toast(t('planned')); };
+  actions.clearWeek = function () { if (!ui.clearArmed) { ui.clearArmed = true; return; } clearWeek(addDays(weekStart(todayKey()), 7 * (ui.weekOffset || 0))); ui.clearArmed = false; };
+  actions.fillSlot = function (el) { var d = el.dataset.day, s = el.dataset.slot; if (!S.menu[d]) S.menu[d] = {}; S.menu[d][s] = pickFor(s, weekIds(weekStart(d)), d); };
+  actions.removeMeal = function (el) { var m = S.menu[el.dataset.day]; if (m) m[el.dataset.slot] = null; };
+  actions.planSlot = function (el) {
+    var cur = planSlots(), v = el.dataset.v;
+    if (cur.indexOf(v) !== -1) {
+      if (cur.length > 1) {
+        cur = cur.filter(function (x) { return x !== v; });
+        var today = todayKey();
+        Object.keys(S.menu).forEach(function (k) { if (k >= today && S.menu[k] && !(S.eaten[k] && S.eaten[k][v])) delete S.menu[k][v]; });
+      }
+    }
+    else cur = SLOTS.filter(function (x) { return x === v || cur.indexOf(x) !== -1; });
+    S.planSlots = cur;
+  };
+  actions.weekShop = function () {
+    var need = weekNeeds(addDays(weekStart(todayKey()), 7 * (ui.weekOffset || 0)));
+    S.shopping = S.shopping.filter(function (i) { return i.done || !i.plan; });
+    var n = 0;
+    Object.keys(need).forEach(function (k) { addShop(ING[k] ? ING[k].bg : k.replace(/^txt:/, ''), k, fmtAmount(need[k]), true); n++; });
+    ui.view = 'shop'; ui.shopTab = 'list'; window.scrollTo(0, 0);
+    toast(n === 1 ? t('shopMade1') : n ? t('shopMade').replace('%', n) : t('shopNothing'));
   };
 
   document.addEventListener('click', function (ev) {
